@@ -3743,6 +3743,10 @@ body #dlyPanel .dlyDelta{grid-area:delta;text-align:left!important;white-space:n
         <div class="tfProCard"><span>REFERENCE</span><b id="tfProRef">—</b><small id="tfProRefSub">Channel 2</small></div>
         <div class="tfProCard"><span>TRACE</span><b id="tfProTrace">LIVE</b><small id="tfProTraceSub">No capture yet</small></div><div class="tfProCard tfConfidenceCard"><span>CONFIDENCE</span><b id="tfProConfidence">—</b><small id="tfProConfidenceSub">Waiting for TF</small></div>
       </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0" aria-label="TF measurement range">
+        <label>Range <select id="tfMeasurementProfile"><option value="full">Full range</option><option value="sub">Subwoofer</option></select></label>
+        <label>Sub upper limit <input id="tfSubUpper" type="number" min="60" max="250" value="120" disabled style="width:64px"> Hz</label>
+      </div>
       <div id="tfFieldGuide" data-state="action"><b>1 · Play continuous Pink Noise</b><span>The same source must reach the system and REF 2</span></div>
       <div id="tfAverageBar" aria-label="TF working average">
         <span id="tfAverageState" data-state="waiting">AVERAGE · WAITING</span>

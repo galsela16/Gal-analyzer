@@ -1,0 +1,23 @@
+{
+  "version": "6.0.0-preview.49",
+  "changes": [
+    "Explicit Subwoofer TF verification/confidence band, default 25\u2013120 Hz",
+    "Adjustable subwoofer upper limit (60\u2013250 Hz)",
+    "Scan every bass FFT bin for reference and MIC presence",
+    "Offer sub sweep for TF Sync and pass sub estimator options",
+    "Use bass band for TF level normalization and invalidate stale verification on range changes"
+  ],
+  "checks": {
+    "bassOnlyAccepted": true,
+    "noHighFrequencyRequirementInSubMode": true,
+    "lowCoherenceRejected": true,
+    "highOnlyRejectedInSubMode": true,
+    "fullRangeRegressionPreserved": true,
+    "rendererProfileControls": true,
+    "existing5msTFRegression": true
+  },
+  "limitations": [
+    "Field validation remains necessary",
+    "The separate computer-output reference repair is not included; native audio remains preview.48"
+  ]
+}

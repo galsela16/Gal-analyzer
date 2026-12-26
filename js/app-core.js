@@ -291,12 +291,26 @@ safeOn('tfCohToggleBtn','click',()=>setTfViewMode('coherence'));
 safeOn('tfPhaseToggleBtn','click',()=>setTfViewMode('phase'));
 
 
+let tfMeasurementProfile='full',tfSubUpperHz=120;
+function tfMeasurementBand(){return tfMeasurementProfile==='sub'?{lo:25,hi:tfSubUpperHz}:{lo:Math.max(31.5,eqMinFreq),hi:Math.min(16000,eqMaxFreq)};}
+function setTfMeasurementProfile(profile,upper=120){
+  if(measureBusy()){v3Toast('Wait for the current measurement before changing the TF range.');return false;}
+  tfMeasurementProfile=profile==='sub'?'sub':'full';tfSubUpperHz=Math.max(60,Math.min(250,Number(upper)||120));
+  const select=document.getElementById('tfMeasurementProfile'),limit=document.getElementById('tfSubUpper');
+  if(select)select.value=tfMeasurementProfile;if(limit){limit.value=String(tfSubUpperHz);limit.disabled=tfMeasurementProfile!=='sub';}
+  const label=document.getElementById('tfProCohSub');if(label)label.textContent=tfMeasurementProfile==='sub'?'25–'+tfSubUpperHz+' Hz':'Full range';
+  tfCurrentSnapshot.cached=null;tfConfidenceHistory.length=0;resetTfAutoDelay();clearSubTopSnapshots('TF range changed — sync and measure again.');return true;
+}
+window.setTfMeasurementProfile=setTfMeasurementProfile;window.tfMeasurementBand=tfMeasurementBand;
+safeOn('tfMeasurementProfile','change',e=>{if(!setTfMeasurementProfile(e.target.value,document.getElementById('tfSubUpper')?.value))e.target.value=tfMeasurementProfile;});
+safeOn('tfSubUpper','change',e=>{if(!setTfMeasurementProfile(tfMeasurementProfile,e.target.value))e.target.value=String(tfSubUpperHz);});
 function tfAutoDelay(event){
   const globalBtn=document.getElementById('v52AutoDelayBtn');
   if(!running || !analyserRef){ v3Toast("Start audio with a stereo interface: MIC 1 and REF 2"); return; }
   if(measureBusy()){v3Toast("Another measurement is active - wait for it to end");return;}
   const trigger=event&&event.currentTarget?event.currentTarget:globalBtn;
   pickSource(sourceKind=>{
+    if(sourceKind==='sub-sweep'&&tfMeasurementProfile!=='sub')setTfMeasurementProfile('sub',tfSubUpperHz);
     cancelTfWorkflowVerification();
     tfDelayReady=false;tfWorkflowVerified=false;tfDelayQualityText='';
     clearSubTopSnapshots("TF sync is in progress…");
@@ -319,8 +333,8 @@ function tfAutoDelay(event){
     syncTfWorkflowUi();
     if(globalBtn){globalBtn.classList.remove('on');globalBtn.classList.add('has-result');globalBtn.textContent=`TF ${tfDelayMs.toFixed(2)} ms`;}
     v3Toast(`Stable TF sync: ${tfDelayMs.toFixed(2)} ms`);
-  },{maxDelayMs:delaySearchMs,mode:'tf',signalType:sourceKind});
-  },3800);
+  },{maxDelayMs:delaySearchMs,mode:'tf',signalType:sourceKind,subSweep:tfMeasurementProfile==='sub'});
+  },3800,{title:tfMeasurementProfile==='sub'?'Subwoofer sync · Use a low-frequency sweep':'Choose a TF sync signal',allowed:tfMeasurementProfile==='sub'?['sub-sweep','external-sweep']:['pink','sweep','sub-sweep','external','external-sweep']});
 }
 
 function resetTfAutoDelay(){
@@ -1433,7 +1447,8 @@ safeOn('tfCsvBtn', 'click',tfExportCsv);
 function tfWorkflowSignalPresent(data){
   if(!data||!data.length)return false;
   let peak=-120;
-  for(let i=0;i<data.length;i+=8)if(data[i]>peak)peak=data[i];
+  const sr=audioCtx?.sampleRate||48000,first=tfMeasurementProfile==='sub'?Math.max(1,Math.floor(25*data.length*2/sr)):0,last=tfMeasurementProfile==='sub'?Math.min(data.length-1,Math.ceil(tfSubUpperHz*data.length*2/sr)):data.length-1;
+  for(let i=first;i<=last;i++)if(data[i]>peak)peak=data[i];
   return peak>-85;
 }
 function evaluateTfVerification(coherence,gate,signalsOk){
@@ -1451,7 +1466,7 @@ function tfWorkflowQuality(){
   const snap=tfCurrentSnapshot();
   if(!snap)return {ok:false,reason:"No TF data yet"};
   const coherence=[];
-  const lo=Math.max(31.5,eqMinFreq),hi=Math.min(16000,eqMaxFreq),gate=Math.max(.4,tfCohGate);
+  const {lo,hi}=tfMeasurementBand(),gate=Math.max(.4,tfCohGate);
   for(const f of GEQ){
     if(f<lo||f>hi)continue;
     const k=Math.min(snap.coh.length-1,Math.max(1,Math.round(f*TF_FFT_N/snap.sr)));
@@ -1555,7 +1570,8 @@ function selectMedian(values){
   }
   return values[middle];
 }
-function tfBandConfidence(snap,lo=80,hi=12000){
+function tfBandConfidence(snap,lo=null,hi=null){
+  if(lo===null)lo=tfMeasurementProfile==='sub'?25:80;if(hi===null)hi=tfMeasurementProfile==='sub'?tfSubUpperHz:12000;
   if(!snap||!snap.coh||!snap.mag)return {score:0,label:'LOW',coverage:0,meanCoh:0,stability:0,reason:'No TF data'};
   const vals=[], mags=[];
   for(let k=1;k<snap.coh.length;k++){
@@ -1590,7 +1606,7 @@ function tfCurrentSnapshot(){
   const cached=tfCurrentSnapshot.cached;
   if(cached&&cached.context===audioCtx&&cached.frame===computeComplexTf.frame&&cached.gate===tfCohGate&&cached.snapshot.delayMs===tfDelayMs)return cached.snapshot;
   const n=TF_FFT_N/2, mag=new Float32Array(n), ph=new Float32Array(n), coh=new Float32Array(n),refDb=new Float32Array(n),micDb=new Float32Array(n);
-  const vals=[],refVals=[];
+  const vals=[],refVals=[],normalizationBand=tfMeasurementProfile==='sub'?tfMeasurementBand():{lo:200,hi:5000};
   for(let k=1;k<n;k++){
     const pxx=tfPxx[k], pyy=tfPyy[k], ps=tfPxyRe[k]*tfPxyRe[k]+tfPxyIm[k]*tfPxyIm[k];
     const c=Math.max(0,Math.min(1,ps/(pxx*pyy+1e-20)));
@@ -1598,7 +1614,7 @@ function tfCurrentSnapshot(){
     refDb[k]=10*Math.log10(pxx+1e-20);micDb[k]=10*Math.log10(pyy+1e-20);
     mag[k]=m; ph[k]=Math.atan2(tfPxyIm[k],tfPxyRe[k]); coh[k]=c;
     const f=k*audioCtx.sampleRate/TF_FFT_N;
-    if(c>=Math.max(.55,tfCohGate) && f>=200 && f<=5000 && Number.isFinite(m)){vals.push(m);refVals.push(refDb[k]);}
+    if(c>=Math.max(.55,tfCohGate) && f>=normalizationBand.lo && f<=normalizationBand.hi && Number.isFinite(m)){vals.push(m);refVals.push(refDb[k]);}
   }
   const offset=vals.length?selectMedian(vals):0;
   const refOffset=refVals.length?selectMedian(refVals):0;
@@ -1768,10 +1784,8 @@ function tfHasReferenceSignal(){
   if(refChannel < 0) return false;
   if(!floatDataRef || !floatDataRef.length) return false;
   let peak=-120;
-  // A sparse scan is enough to distinguish an actual reference feed from the
-  // browser's silent floor, without adding work to every audio frame.
-  for(let i=0;i<floatDataRef.length;i+=8) if(floatDataRef[i]>peak) peak=floatDataRef[i];
-  return peak>-85;
+  // Inspect every low-frequency bin: sparse scans can miss bass-only signals.
+  return tfWorkflowSignalPresent(floatDataRef);
 }
 let tfDisplaySnapshot=null;
 const TF_DELTA_COLORS=['rgba(239,68,68,.82)','rgba(249,115,22,.78)','rgba(250,204,21,.74)','rgba(132,204,22,.72)','rgba(34,211,238,.74)','rgba(14,165,233,.78)','rgba(37,99,235,.82)'];
@@ -2374,7 +2388,7 @@ function runDelayCapture(btn, cb, options){
       };
       estimator.onerror=()=>fail('Delay analysis failed. Retry the measurement.');
       timeout=setTimeout(()=>fail('Delay analysis timed out. Retry the measurement.'),30000);
-      estimator.postMessage({ref:r,mic:m,sampleRate:sr,options:{maxDelayMs,signalType,subSweep:requestedSignal==='sub-sweep',phaseSnapshot:!!options.phaseSnapshot,delaySamples:options.delaySamples,fftN:options.fftN}},[r.buffer,m.buffer]);
+      estimator.postMessage({ref:r,mic:m,sampleRate:sr,options:{maxDelayMs,signalType,subSweep:requestedSignal==='sub-sweep'||!!options.subSweep,phaseSnapshot:!!options.phaseSnapshot,delaySamples:options.delaySamples,fftN:options.fftN}},[r.buffer,m.buffer]);
     }catch(_){
       fail('Delay analysis could not start. Retry the measurement.');
     }

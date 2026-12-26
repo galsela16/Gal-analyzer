@@ -1,4 +1,4 @@
-# GAL Analyzer V5.7.28 — Desktop 6.0.0-preview.48
+# GAL Analyzer V5.7.28 — Desktop 6.0.0-preview.49
 
 Desktop preview.15 prepares a separate Apple Silicon Mac App Store build path, adds an accessible offline privacy policy and the user's final sound icon, and reads channel names from any Core Audio driver rather than inferring them from EVO8. Native integration checks cover 1, 2, 4, 8, 16 and 32 channels. Apple signing, sandbox hardware acceptance and store submission remain pending membership. The shared web edition stays at V5.7.28. See [desktop documentation](desktop/README.md).
 
@@ -252,3 +252,9 @@ MIC uses a translucent fill; REF remains an outline in full and Overview views. 
 Desktop REF offers Computer output and Output REF settings on macOS 14.2+. Core Audio process taps capture an unmuted, non-mixdown output stream; a private aggregate and channel map select the physical MIC plus output channel into one two-channel capture. MIC and output must share the same interface/clock. No console routing, system-default device, fader or playback changes are made. Re-run TF Sync after changing the reference. The signal is Mac-to-device playback, not an internal console matrix. System Audio Recording permission is required.
 
 Native compilation, device enumeration, synthetic paired-channel transport and isolated UI regressions are tested. Actual device tap layout, permission handling and field phase repeatability remain to be validated with the connected DN32-LIVE.
+
+### preview.49 — Subwoofer TF measurement range
+
+TF provides Full range / Subwoofer measurement profiles. Subwoofer defaults to 25–120 Hz with an adjustable upper limit. Verification, confidence and level normalization use that band, and signal detection examines every bass FFT bin. TF Sync offers the dedicated sub sweep and passes the subwoofer estimator profile. Changing range invalidates the prior verification and working average; noise and low coherence remain rejected.
+
+This release keeps the preview.48 native audio implementation; the separate output-reference repair remains unvalidated and is not included. Numerical and isolated renderer checks verify the TF range correction; field confirmation remains necessary.

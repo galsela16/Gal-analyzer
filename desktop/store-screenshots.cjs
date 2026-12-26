@@ -41,6 +41,12 @@ module.exports=async({window,release})=>{
     if(!ref.querySelector('[value="__computer_output__"]')||!document.getElementById('outputReferenceOpen'))throw Error('Output REF entry missing');
     document.getElementById('outputReferenceOpen').click();await new Promise(r=>setTimeout(r,500));if(!document.getElementById('outputReferenceDialog').open)throw Error('Output REF settings did not open');document.getElementById('outputRefClose').click();
   `);
+  await evaluate(`
+    const profile=document.getElementById('tfMeasurementProfile'),upper=document.getElementById('tfSubUpper');
+    profile.value='sub';profile.dispatchEvent(new Event('change'));if(tfMeasurementBand().lo!==25||tfMeasurementBand().hi!==120||upper.disabled)throw Error('Sub TF range not applied');
+    upper.value='150';upper.dispatchEvent(new Event('change'));if(tfMeasurementBand().hi!==150)throw Error('Sub upper limit ignored');
+    profile.value='full';profile.dispatchEvent(new Event('change'));if(!upper.disabled||tfMeasurementProfile!=='full')throw Error('Full TF range not restored');
+  `);
   console.log("Key Commands:",JSON.stringify(await require("./test-keycommands.cjs")({window})));
   const menu=require('electron').Menu.getApplicationMenu();
   if(!menu.getMenuItemById('target-curve'))throw Error('Native target menu missing.');
